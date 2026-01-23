@@ -6,58 +6,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Lower Third — Français</title>
   <link rel="stylesheet" href="/styles.css" />
-  <script src="https://cdn.tailwindcss.com"></script>
 </head>
 
 <body class="overlay">
-  <!-- Menu haut (à recadrer/supprimer en post-traitement si besoin) -->
-  <div id="controls" class="controls">
-    <div class="controls-row">
-      <button id="btnStart" class="btn primary">Start</button>
-      <button id="btnStop" class="btn danger">Stop</button>
-      <button id="btnClear" class="btn">Effacer</button>
-      <button id="btnConsole" class="rounded-lg border border-black/10 bg-black/5 px-3 py-2 text-xs font-semibold text-black/80 hover:bg-black/10">
-        Console
-      </button>
-
-      <div class="pill" id="connState">WS: …</div>
-      <div class="pill" id="micState">MIC: …</div>
-    </div>
-
-    <div class="controls-row secondary">
-      <label class="field">
-        <span class="field-label">Micro</span>
-        <select id="micSelect" class="select"></select>
-      </label>
-
-      <div class="field">
-        <div class="field-label">Échantillonnage</div>
-        <div class="field-value" id="sampleInfo">—</div>
-      </div>
-
-      <div class="field">
-        <div class="field-label">Infos</div>
-        <div class="field-value" id="metaLine">Machine: … • Modèle: …</div>
-      </div>
-
-      <label class="field">
-        <span class="field-label">Pause (ms)</span>
-        <input id="pauseMsInput" class="select" type="number" min="500" step="100" value="2800" />
-      </label>
-    </div>
-
-    <div class="controls-row">
-      <div class="w-full">
-        <div class="text-xs uppercase tracking-widest text-black/60 font-semibold">
-          Console
-        </div>
-        <div id="logPanel" class="mt-2 rounded-xl bg-black/5 border border-black/10 px-3 py-2">
-          <div id="logList" class="space-y-1 text-xs text-black/70"></div>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- BANDEROLE -->
   <div class="lower-third" id="lowerThird">
     <div class="lt-main">
@@ -79,7 +30,7 @@
     </div>
 
     <!-- Bandeau vertical (3 lignes de contexte) -->
-    <div class="lt-ticker text-white/90" aria-live="polite" aria-atomic="true">
+    <div class="lt-ticker" aria-live="polite" aria-atomic="true">
       <div id="transcript" class="transcript">En attente…</div>
     </div>
   </div>
