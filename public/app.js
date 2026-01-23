@@ -1,7 +1,7 @@
 // public/app.js – overlay “bandeau” de traduction temps réel
 
 const qs = new URLSearchParams(location.search);
-const showControls = qs.get("controls") === "1";
+const showControls = qs.get("controls") !== "0";
 
 const controls = document.getElementById("controls");
 const btnStart = document.getElementById("btnStart");
@@ -13,12 +13,10 @@ const metaLine = document.getElementById("metaLine");
 const statusBadge = document.getElementById("statusBadge");
 const micSelect = document.getElementById("micSelect");
 const sampleInfo = document.getElementById("sampleInfo");
+const logList = document.getElementById("logList");
 
-// UI bandeau vertical (3 lignes)
-const vstack = document.getElementById("vstack");
-const linePrev2 = document.getElementById("linePrev2");
-const linePrev1 = document.getElementById("linePrev1");
-const lineCurrent = document.getElementById("lineCurrent");
+// UI bandeau transcription
+const transcriptEl = document.getElementById("transcript");
 
 function setControlsVisible(isVisible) {
   if (!controls) return;
@@ -36,28 +34,69 @@ let selectedMicDeviceId = "";
 
 let frBuf = "";
 
-let frFinal = "";
-let holdUntil = 0;
+let transcriptBase = "En attente…";
+let targetText = transcriptBase;
+let displayText = transcriptBase;
 
-const history = ["En attente…", "", ""]; // [prev2, prev1, current]
-let lastFinalText = "";
+const MAX_CHARS = 420;
 
-// Render doux (évite de “secouer” l’UI à chaque delta)
-const RENDER_MS = 60;
-setInterval(() => {
-  if (!linePrev2 || !linePrev1 || !lineCurrent) return;
+const LOG_LIMIT = 6;
+const logBuffer = [];
 
-  const now = Date.now();
+function pushLog(text) {
+  if (!logList) return;
+  const time = new Date().toLocaleTimeString("fr-FR", { hour12: false });
+  logBuffer.unshift(`[${time}] ${text}`);
+  if (logBuffer.length > LOG_LIMIT) logBuffer.length = LOG_LIMIT;
+  logList.innerHTML = "";
+  for (const line of logBuffer) {
+    const item = document.createElement("div");
+    item.textContent = line;
+    logList.appendChild(item);
+  }
+}
 
-  const frLive = frBuf.trim();
+function setTargetText(nextText) {
+  targetText = nextText || "";
+}
 
-  // Live: on met à jour uniquement la ligne “current”, sans écraser le contexte
-  const liveToShow = frLive || (now < holdUntil ? frFinal : "");
+function refreshTranscriptTarget() {
+  const live = (frBuf || "").trim();
+  const base = transcriptBase === "En attente…" ? "" : transcriptBase;
+  const next = live ? `${base} ${live}`.trim() : (base || transcriptBase);
+  setTargetText(next);
+}
 
-  linePrev2.textContent = history[0] || "";
-  linePrev1.textContent = history[1] || "";
-  lineCurrent.textContent = liveToShow || history[2] || "";
-}, RENDER_MS);
+function trimTranscript(text) {
+  if (text.length <= MAX_CHARS) return text;
+  let trimmed = text.slice(text.length - MAX_CHARS);
+  const firstSpace = trimmed.indexOf(" ");
+  if (firstSpace > 0) trimmed = trimmed.slice(firstSpace + 1);
+  return trimmed.trim();
+}
+
+function tickTyping() {
+  if (!transcriptEl) return;
+  if (displayText.length < targetText.length) {
+    const remaining = targetText.length - displayText.length;
+    const step = Math.max(1, Math.min(8, Math.ceil(remaining / 14)));
+    displayText += targetText.slice(displayText.length, displayText.length + step);
+  } else if (displayText.length > targetText.length) {
+    displayText = targetText;
+  }
+
+  const isUpdating = displayText.length !== targetText.length;
+  transcriptEl.classList.toggle("updating", isUpdating);
+
+  if (transcriptEl.textContent !== displayText) {
+    transcriptEl.textContent = displayText || " ";
+  }
+
+  requestAnimationFrame(tickTyping);
+}
+
+requestAnimationFrame(tickTyping);
+refreshTranscriptTarget();
 
 function setConn(text) {
   if (connState) connState.textContent = text;
@@ -89,43 +128,13 @@ function arrayBufferToBase64(buffer) {
 function animatePushFinal(finalFr) {
   const text = (finalFr || "").trim();
   if (!text) return;
-  if (text === lastFinalText) return;
-  lastFinalText = text;
-
-  // Si on était en “live”, la phrase finale prend la place du current, puis on pousse l'historique.
-  history[0] = history[1] || history[0] || "";
-  history[1] = history[2] || history[1] || "";
-  history[2] = text;
-
-  if (!vstack || !linePrev2 || !linePrev1 || !lineCurrent) {
-    frFinal = text;
-    holdUntil = Date.now() + 10_000;
-    return;
+  if (transcriptBase === "En attente…") {
+    transcriptBase = text;
+  } else {
+    transcriptBase = `${transcriptBase} ${text}`.trim();
   }
-
-  // Snapshot “avant”
-  linePrev2.textContent = history[0] || "";
-  linePrev1.textContent = history[1] || "";
-  lineCurrent.textContent = history[2] || "";
-
-  // Animation: petit shift vers le haut, puis reset
-  requestAnimationFrame(() => {
-    const currentHeight = lineCurrent.offsetHeight || 32;
-    vstack.style.setProperty("--vshift", `-${Math.min(56, currentHeight + 6)}px`);
-    vstack.classList.remove("vshift");
-    // force reflow
-    // eslint-disable-next-line no-unused-expressions
-    vstack.offsetWidth;
-    vstack.classList.add("vshift");
-
-    window.setTimeout(() => {
-      vstack.classList.remove("vshift");
-      vstack.style.setProperty("--vshift", `0px`);
-    }, 460);
-  });
-
-  frFinal = text;
-  holdUntil = Date.now() + 10_000;
+  transcriptBase = trimTranscript(transcriptBase);
+  refreshTranscriptTarget();
 }
 
 function connectWS() {
@@ -135,16 +144,19 @@ function connectWS() {
   ws.addEventListener("open", () => {
     setConn("WS: connecté ✅");
     if (statusBadge) statusBadge.textContent = "LIVE";
+    pushLog("WS connecté");
   });
 
   ws.addEventListener("close", () => {
     setConn("WS: fermé");
     if (statusBadge) statusBadge.textContent = "OFF";
+    pushLog("WS fermé");
   });
 
   ws.addEventListener("error", () => {
     setConn("WS: erreur");
     if (statusBadge) statusBadge.textContent = "ERR";
+    pushLog("WS erreur");
   });
 
   ws.addEventListener("message", (ev) => {
@@ -166,6 +178,7 @@ function connectWS() {
     // Traduction FR (live + final)
     if (t === "response.output_text.delta") {
       frBuf += msg.delta || "";
+      refreshTranscriptTarget();
       return;
     }
     if (t === "response.output_text.done") {
@@ -174,12 +187,14 @@ function connectWS() {
         animatePushFinal(finalText);
       }
       frBuf = "";
+      refreshTranscriptTarget();
       return;
     }
 
     if (t === "error") {
       const e = msg.error || {};
       if (statusBadge) statusBadge.textContent = "ERR";
+      pushLog("Erreur API reçue");
       // On journalise l'erreur en console, mais on évite les messages techniques dans la banderole.
       // eslint-disable-next-line no-console
       console.error("OpenAI error event", e);
@@ -188,15 +203,10 @@ function connectWS() {
 
     if (t === "cleared") {
       frBuf = "";
-      frFinal = "";
-      holdUntil = 0;
-      history[0] = "En attente…";
-      history[1] = "";
-      history[2] = "";
-      lastFinalText = "";
-      if (linePrev2) linePrev2.textContent = history[0];
-      if (linePrev1) linePrev1.textContent = history[1];
-      if (lineCurrent) lineCurrent.textContent = history[2];
+      transcriptBase = "En attente…";
+      displayText = transcriptBase;
+      setTargetText(transcriptBase);
+      if (transcriptEl) transcriptEl.textContent = transcriptBase;
     }
   });
 }
@@ -219,6 +229,7 @@ async function startAudio() {
     console.error("getUserMedia error", err);
     if (statusBadge) statusBadge.textContent = "ERR";
     setMicState("MIC: erreur");
+    pushLog("Erreur micro (permissions)");
     // Message utilisateur très court et générique
     animatePushFinal("Le micro est indisponible (permissions ou périphérique).");
     return;
@@ -246,6 +257,7 @@ async function startAudio() {
   src.connect(workletNode);
   workletNode.connect(audioCtx.destination);
   setMicState("MIC: actif ✅");
+  pushLog("Micro actif");
 
   // Après permission, les labels des devices deviennent disponibles
   refreshMicList().catch(() => {});
@@ -282,19 +294,16 @@ async function stopAudio() {
 
   setMicState("MIC: stop");
   setSampleInfoText();
+  pushLog("Micro arrêté");
 }
 
 function clearAll() {
   frBuf = "";
-  frFinal = "";
-  holdUntil = 0;
-  history[0] = "En attente…";
-  history[1] = "";
-  history[2] = "";
-  lastFinalText = "";
-  if (linePrev2) linePrev2.textContent = history[0];
-  if (linePrev1) linePrev1.textContent = history[1];
-  if (lineCurrent) lineCurrent.textContent = history[2];
+  transcriptBase = "En attente…";
+  displayText = transcriptBase;
+  setTargetText(transcriptBase);
+  if (transcriptEl) transcriptEl.textContent = transcriptBase;
+  pushLog("Banderole effacée");
 }
 
 async function refreshMicList() {
@@ -374,6 +383,7 @@ if (micSelect) {
 // Prépare le menu (labels micro visibles après permission)
 setMicState("MIC: stop");
 setSampleInfoText();
+pushLog("Interface prête");
 if (navigator.mediaDevices?.addEventListener) {
   navigator.mediaDevices.addEventListener("devicechange", () => {
     refreshMicList().catch(() => {});

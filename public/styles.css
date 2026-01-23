@@ -1,12 +1,15 @@
 /* public/styles.css */
 :root{
-  --fg: rgba(255,255,255,.92);
+  --fg: rgba(255,255,255,.94);
   --muted: rgba(255,255,255,.68);
-  --panel: rgba(10,12,18,.55);
-  --panel2: rgba(10,12,18,.75);
-  --stroke: rgba(255,255,255,.12);
-  --accent: #7c5cff;
+  --panel: rgba(8,10,16,.55);
+  --panel2: rgba(8,10,16,.78);
+  --stroke: rgba(255,255,255,.14);
+  --accent: #ff8a3d;
+  --accent2: #2ee6a8;
   --good: #35d07f;
+  --shadow: 0 16px 50px rgba(6,8,14,.45);
+  --ticker-bg: rgba(28,32,40,.86);
 }
 
 *{ box-sizing:border-box; }
@@ -15,8 +18,8 @@ html,body{ height:100%; margin:0; }
 body.overlay{
   background: transparent;          /* important pour incrustation OBS */
   overflow:hidden;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text",
-               "Inter", "Segoe UI", Roboto, Arial, sans-serif;
+  font-family: "Aptos Light", "Aptos", "Segoe UI", system-ui, Arial, sans-serif;
+  font-weight: 300;
   color: var(--fg);
 }
 
@@ -28,9 +31,10 @@ body.overlay{
   flex-direction:column;
   gap: 10px;
   padding: 10px 12px;
-  background: rgba(0,0,0,.42);
-  border:1px solid var(--stroke);
-  backdrop-filter: blur(10px);
+  background: rgba(18,22,30,.92);
+  border:1px solid rgba(255,255,255,.18);
+  backdrop-filter: blur(8px) saturate(110%);
+  box-shadow: 0 14px 30px rgba(0,0,0,.35);
   pointer-events:auto;
   z-index: 50;
 }
@@ -57,8 +61,8 @@ body.overlay{
   font-weight:800;
 }
 .btn.primary{
-  background: rgba(124,92,255,.22);
-  border-color: rgba(124,92,255,.35);
+  background: rgba(255,138,61,.22);
+  border-color: rgba(255,138,61,.35);
 }
 .btn.danger{
   background: rgba(255,80,120,.14);
@@ -68,8 +72,9 @@ body.overlay{
   padding:8px 10px;
   border-radius: 999px;
   border:1px solid var(--stroke);
-  color: var(--muted);
+  color: rgba(255,255,255,.85);
   font-size: 12.5px;
+  background: rgba(255,255,255,.08);
 }
 .field{
   display:flex;
@@ -85,8 +90,8 @@ body.overlay{
 .field-value{
   font-size: 13px;
   color: rgba(255,255,255,.86);
-  background: rgba(255,255,255,.06);
-  border: 1px solid rgba(255,255,255,.10);
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.16);
   border-radius: 12px;
   padding: 10px 12px;
   overflow:hidden;
@@ -95,8 +100,8 @@ body.overlay{
 }
 .select{
   appearance:none;
-  background: rgba(255,255,255,.06);
-  border: 1px solid rgba(255,255,255,.10);
+  background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.16);
   color: rgba(255,255,255,.92);
   padding: 10px 12px;
   border-radius: 12px;
@@ -136,8 +141,8 @@ body.overlay{
   height: 44px;
   border-radius: 14px;
   background:
-    radial-gradient(circle at 30% 30%, rgba(124,92,255,.95), transparent 60%),
-    radial-gradient(circle at 70% 70%, rgba(53,208,127,.85), transparent 60%),
+    radial-gradient(circle at 30% 30%, rgba(255,138,61,.95), transparent 60%),
+    radial-gradient(circle at 70% 70%, rgba(46,230,168,.85), transparent 60%),
     rgba(255,255,255,.06);
   border: 1px solid rgba(255,255,255,.14);
   box-shadow: 0 10px 30px rgba(0,0,0,.25);
@@ -213,47 +218,33 @@ body.overlay{
   width: 100%;
   margin: 0;
   max-width: 100%;
-  background: rgba(10,12,18,.82); /* couleur unie */
-  border-top: 1px solid rgba(255,255,255,.18);
-  border-bottom: 1px solid rgba(255,255,255,.18);
+  position: relative;
+  background: var(--ticker-bg);
+  border: none;
   border-left: none;
   border-right: none;
   border-radius: 0;
-  padding: 10px 14px;
-  backdrop-filter: blur(22px);
+  padding: 12px 16px 14px;
+  backdrop-filter: blur(16px);
+  box-shadow: 0 10px 24px rgba(0,0,0,.22);
   overflow:hidden;
 }
 
 /* Stack vertical: 3 lignes */
-.vstack{
-  display:flex;
-  flex-direction:column;
-  gap: 6px;
-  transform: translateY(0);
-  will-change: transform, opacity;
+.transcript{
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 500;
+  color: rgba(255,255,255,.95);
+  letter-spacing: .1px;
+  white-space: normal;
+  word-break: break-word;
+  text-shadow: 0 2px 12px rgba(0,0,0,.35);
+  transition: opacity 160ms ease-out, filter 200ms ease-out;
 }
-.vstack.vshift{
-  transition:
-    transform 520ms cubic-bezier(.22,.9,.2,1),
-    opacity 520ms ease-out;
-  transform: translateY(var(--vshift, -32px));
-  opacity: 0.96;
-}
-.vline{
-  font-size: 14px;            /* plus petit */
-  line-height: 1.25;
-  font-weight: 800;
-  color: rgba(255,255,255,.74);
-  display:-webkit-box;
-  -webkit-line-clamp: 2;      /* jusqu’à 2 lignes par item (contexte) */
-  -webkit-box-orient: vertical;
-  overflow:hidden;
-  min-height: 2.4em;          /* hauteur stable pour limiter les “sauts” */
-}
-.vline.current{
-  font-size: 16px;            /* un peu plus grand pour l’actuel */
-  font-weight: 950;
-  color: rgba(255,255,255,.92);
+.transcript.updating{
+  opacity: .9;
+  filter: saturate(115%);
 }
 
 /* Responsive */
@@ -272,4 +263,3 @@ body.overlay{
     flex: 1;
   }
 }
-
