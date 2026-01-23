@@ -53,14 +53,14 @@
 
           <label class="field compact">
             <span class="field-label">Vitesse (caractères/s)</span>
-            <input id="typingSpeedInput" class="select" type="number" min="10" step="5" value="48" />
-            <span class="field-help">Ex: 30 à 80 cps (plus haut = plus rapide).</span>
+            <input id="typingSpeedInput" class="select" type="number" min="5" max="320" step="5" value="48" />
+            <span class="field-help">Ex: 20 à 140 cps (plus haut = plus rapide).</span>
           </label>
 
           <label class="field compact">
             <span class="field-label">Flou haut (px)</span>
-            <input id="blurPxInput" class="select" type="number" min="0" step="1" value="12" />
-            <span class="field-help">Ex: 6 à 18 px pour adoucir le haut du cadre.</span>
+            <input id="blurPxInput" class="select" type="number" min="0" max="60" step="1" value="12" />
+            <span class="field-help">Ex: 4 à 28 px pour adoucir le haut du cadre.</span>
           </label>
         </div>
       </div>

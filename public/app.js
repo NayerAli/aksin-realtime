@@ -65,6 +65,8 @@ let typingCps = 48;
 let typingCarry = 0;
 let lastTickAt = performance.now();
 let blurPx = 12;
+// Initialiser la variable CSS du floutage dès le début
+document.documentElement.style.setProperty("--blur-top", `${blurPx}px`);
 const ENABLE_LINE_BREAKS = true;
 let lastActivityAt = Date.now();
 let lastBreakAt = 0;
@@ -118,6 +120,12 @@ function renderConsoleList() {
     row.textContent = `[${time}] ${entry.message}${detail}`;
     consoleList.appendChild(row);
   }
+}
+
+function clearConsoleBuffer() {
+  consoleBuffer.length = 0;
+  persistConsoleBuffer();
+  renderConsoleList();
 }
 
 function pushConsoleEntry(kind, message, detail) {
@@ -312,7 +320,7 @@ function updatePauseMs(value) {
 function updateTypingSpeed(value) {
   const next = Number(value);
   if (Number.isFinite(next)) {
-    typingCps = Math.min(240, Math.max(10, Math.round(next)));
+    typingCps = Math.min(320, Math.max(5, Math.round(next)));
   }
   if (typingSpeedInput) {
     typingSpeedInput.value = String(typingCps);
@@ -322,7 +330,7 @@ function updateTypingSpeed(value) {
 function updateBlurPx(value) {
   const next = Number(value);
   if (Number.isFinite(next)) {
-    blurPx = Math.min(40, Math.max(0, Math.round(next)));
+    blurPx = Math.min(60, Math.max(0, Math.round(next)));
   }
   if (blurPxInput) {
     blurPxInput.value = String(blurPx);
@@ -382,8 +390,20 @@ function arrayBufferToBase64(buffer) {
 function animatePushFinal(finalFr, liveBefore) {
   const text = (finalFr || "").trim();
   if (!text) return;
-  const baseBefore = transcriptBase === "En attente…" ? "" : transcriptBase;
+
+  // Si on est encore en "En attente…", on remplace complètement
+  if (transcriptBase === "En attente…") {
+    transcriptBase = text;
+    transcriptBase = trimTranscript(transcriptBase);
+    refreshTranscriptTarget();
+    markActivity();
+    return;
+  }
+
+  // Sinon, logique normale d'ajout
+  const baseBefore = transcriptBase;
   const sep = baseBefore && !baseBefore.endsWith("\n") ? " " : "";
+
   if (liveBefore && !text.startsWith(liveBefore)) {
     pendingFinal = trimTranscript(text);
     pendingBase = baseBefore;
@@ -392,12 +412,9 @@ function animatePushFinal(finalFr, liveBefore) {
     typingMode = "erasing";
     return;
   }
-  if (transcriptBase === "En attente…") {
-    transcriptBase = text;
-  } else {
-    const sep = transcriptBase.endsWith("\n") ? "" : " ";
-    transcriptBase = `${transcriptBase}${sep}${text}`;
-  }
+
+  const sep2 = transcriptBase.endsWith("\n") ? "" : " ";
+  transcriptBase = `${transcriptBase}${sep2}${text}`;
   transcriptBase = trimTranscript(transcriptBase);
   refreshTranscriptTarget();
   markActivity();
@@ -672,6 +689,9 @@ if (btnStop) {
 
 if (btnClear) {
   btnClear.addEventListener("click", () => {
+    if (consoleList) {
+      clearConsoleBuffer();
+    }
     clearAll();
     if (ws && ws.readyState === WebSocket.OPEN) {
       try {
@@ -758,6 +778,17 @@ if (settingsChannel) {
   });
 }
 
+window.addEventListener("storage", (ev) => {
+  if (ev.key !== SETTINGS_STORAGE_KEY) return;
+  if (!ev.newValue) return;
+  try {
+    const settings = JSON.parse(ev.newValue);
+    applySettings(settings);
+  } catch {
+    // ignore
+  }
+});
+
 if (transcriptChannel) {
   transcriptChannel.addEventListener("message", (ev) => {
     const payload = ev?.data;
@@ -772,6 +803,8 @@ setSampleInfoText();
 pushLog("Interface prête");
 pushConsoleEntry("info", "Interface prête");
 applySettings(loadSettings());
+// Toujours initialiser la variable CSS du floutage, même sans input de contrôle
+updateBlurPx(blurPx);
 if (navigator.mediaDevices?.addEventListener) {
   navigator.mediaDevices.addEventListener("devicechange", () => {
     refreshMicList().catch(() => {});
