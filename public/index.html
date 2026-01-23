@@ -1,0 +1,74 @@
+<!-- public/index.html -->
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Lower Third — Français</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+
+<body class="overlay">
+  <!-- Menu haut (à recadrer/supprimer en post-traitement si besoin) -->
+  <div id="controls" class="controls hidden">
+    <div class="controls-row">
+      <button id="btnStart" class="btn primary">Start</button>
+      <button id="btnStop" class="btn danger">Stop</button>
+      <button id="btnClear" class="btn">Effacer</button>
+
+      <div class="pill" id="connState">WS: …</div>
+      <div class="pill" id="micState">MIC: …</div>
+    </div>
+
+    <div class="controls-row secondary">
+      <label class="field">
+        <span class="field-label">Micro</span>
+        <select id="micSelect" class="select"></select>
+      </label>
+
+      <div class="field">
+        <div class="field-label">Échantillonnage</div>
+        <div class="field-value" id="sampleInfo">—</div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Infos</div>
+        <div class="field-value" id="metaLine">Machine: … • Modèle: …</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BANDEROLE -->
+  <div class="lower-third" id="lowerThird">
+    <div class="lt-main">
+      <div class="lt-left">
+        <div class="logo" aria-hidden="true"></div>
+        <div class="left-text">
+          <div class="live-pill">LIVE</div>
+          <div class="meta">Machine: … • Modèle: …</div>
+        </div>
+      </div>
+
+      <div class="lt-center">
+        <div class="line fr">…</div>
+      </div>
+
+      <div class="lt-right">
+        <div class="badge" id="statusBadge">MIC</div>
+      </div>
+    </div>
+
+    <!-- Bandeau vertical (3 lignes de contexte) -->
+    <div class="lt-ticker" aria-live="polite" aria-atomic="true">
+      <div class="vstack" id="vstack">
+        <div class="vline" id="linePrev2">En attente…</div>
+        <div class="vline" id="linePrev1"> </div>
+        <div class="vline current" id="lineCurrent"> </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
+
