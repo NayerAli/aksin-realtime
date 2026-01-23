@@ -16,8 +16,8 @@
       <button id="btnStart" class="btn primary">Start</button>
       <button id="btnStop" class="btn danger">Stop</button>
       <button id="btnClear" class="btn">Effacer</button>
-      <button id="btnErrors" class="rounded-lg border border-black/10 bg-black/5 px-3 py-2 text-xs font-semibold text-black/80 hover:bg-black/10">
-        Erreurs
+      <button id="btnConsole" class="rounded-lg border border-black/10 bg-black/5 px-3 py-2 text-xs font-semibold text-black/80 hover:bg-black/10">
+        Console
       </button>
 
       <div class="pill" id="connState">WS: …</div>
@@ -39,12 +39,17 @@
         <div class="field-label">Infos</div>
         <div class="field-value" id="metaLine">Machine: … • Modèle: …</div>
       </div>
+
+      <label class="field">
+        <span class="field-label">Pause (ms)</span>
+        <input id="pauseMsInput" class="select" type="number" min="500" step="100" value="2800" />
+      </label>
     </div>
 
     <div class="controls-row">
       <div class="w-full">
         <div class="text-xs uppercase tracking-widest text-black/60 font-semibold">
-          Derniers logs
+          Console
         </div>
         <div id="logPanel" class="mt-2 rounded-xl bg-black/5 border border-black/10 px-3 py-2">
           <div id="logList" class="space-y-1 text-xs text-black/70"></div>

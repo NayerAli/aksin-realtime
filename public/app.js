@@ -7,7 +7,7 @@ const controls = document.getElementById("controls");
 const btnStart = document.getElementById("btnStart");
 const btnStop = document.getElementById("btnStop");
 const btnClear = document.getElementById("btnClear");
-const btnErrors = document.getElementById("btnErrors");
+const btnConsole = document.getElementById("btnConsole");
 const connState = document.getElementById("connState");
 const micState = document.getElementById("micState");
 const metaLine = document.getElementById("metaLine");
@@ -15,6 +15,7 @@ const statusBadge = document.getElementById("statusBadge");
 const micSelect = document.getElementById("micSelect");
 const sampleInfo = document.getElementById("sampleInfo");
 const logList = document.getElementById("logList");
+const pauseMsInput = document.getElementById("pauseMsInput");
 
 // UI bandeau transcription
 const transcriptEl = document.getElementById("transcript");
@@ -40,51 +41,52 @@ let targetText = transcriptBase;
 let displayText = transcriptBase;
 
 const MAX_CHARS = 520;
-const PAUSE_MS = 2800;
+let pauseMs = 2800;
 let lastActivityAt = Date.now();
 let lastBreakAt = 0;
 
 const LOG_LIMIT = 6;
 const logBuffer = [];
 
-const ERROR_LIMIT = 120;
-const ERROR_STORAGE_KEY = "overlay:errorLogs";
-const errorBuffer = [];
-const errorChannel = "BroadcastChannel" in window
-  ? new BroadcastChannel("overlay-errors")
+const CONSOLE_LIMIT = 160;
+const CONSOLE_STORAGE_KEY = "overlay:consoleLogs";
+const consoleBuffer = [];
+const consoleChannel = "BroadcastChannel" in window
+  ? new BroadcastChannel("overlay-console")
   : null;
 
-function loadErrorBuffer() {
+function loadConsoleBuffer() {
   try {
-    const raw = localStorage.getItem(ERROR_STORAGE_KEY);
+    const raw = localStorage.getItem(CONSOLE_STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : [];
     if (Array.isArray(parsed)) {
-      errorBuffer.splice(0, errorBuffer.length, ...parsed.slice(0, ERROR_LIMIT));
+      consoleBuffer.splice(0, consoleBuffer.length, ...parsed.slice(0, CONSOLE_LIMIT));
     }
   } catch {
     // ignore storage issues
   }
 }
 
-function persistErrorBuffer() {
+function persistConsoleBuffer() {
   try {
-    localStorage.setItem(ERROR_STORAGE_KEY, JSON.stringify(errorBuffer));
+    localStorage.setItem(CONSOLE_STORAGE_KEY, JSON.stringify(consoleBuffer));
   } catch {
     // ignore storage issues
   }
 }
 
-function pushErrorLog(message, detail) {
+function pushConsoleEntry(kind, message, detail) {
   const entry = {
     ts: Date.now(),
-    message: message || "Erreur",
+    kind: kind || "info",
+    message: message || "Info",
     detail: detail ? String(detail) : ""
   };
-  errorBuffer.unshift(entry);
-  if (errorBuffer.length > ERROR_LIMIT) errorBuffer.length = ERROR_LIMIT;
-  persistErrorBuffer();
-  if (errorChannel) {
-    errorChannel.postMessage(entry);
+  consoleBuffer.unshift(entry);
+  if (consoleBuffer.length > CONSOLE_LIMIT) consoleBuffer.length = CONSOLE_LIMIT;
+  persistConsoleBuffer();
+  if (consoleChannel) {
+    consoleChannel.postMessage(entry);
   }
 }
 
@@ -101,7 +103,7 @@ function pushLog(text) {
   }
 }
 
-loadErrorBuffer();
+loadConsoleBuffer();
 
 function setTargetText(nextText) {
   targetText = trimTranscript(nextText || "");
@@ -168,8 +170,8 @@ refreshTranscriptTarget();
 setInterval(() => {
   const now = Date.now();
   if (frBuf.trim()) return;
-  if (now - lastActivityAt < PAUSE_MS) return;
-  if (now - lastBreakAt < PAUSE_MS) return;
+  if (now - lastActivityAt < pauseMs) return;
+  if (now - lastBreakAt < pauseMs) return;
   insertLineBreak();
 }, 500);
 
@@ -179,6 +181,16 @@ function setConn(text) {
 
 function setMicState(text) {
   if (micState) micState.textContent = text;
+}
+
+function updatePauseMs(value) {
+  const next = Number(value);
+  if (Number.isFinite(next)) {
+    pauseMs = Math.min(10_000, Math.max(500, Math.round(next)));
+  }
+  if (pauseMsInput) {
+    pauseMsInput.value = String(pauseMs);
+  }
 }
 
 function setSampleInfoText() {
@@ -222,19 +234,21 @@ function connectWS() {
     setConn("WS: connecté ✅");
     if (statusBadge) statusBadge.textContent = "LIVE";
     pushLog("WS connecté");
+    pushConsoleEntry("info", "WS connecté");
   });
 
   ws.addEventListener("close", () => {
     setConn("WS: fermé");
     if (statusBadge) statusBadge.textContent = "OFF";
     pushLog("WS fermé");
+    pushConsoleEntry("info", "WS fermé");
   });
 
   ws.addEventListener("error", () => {
     setConn("WS: erreur");
     if (statusBadge) statusBadge.textContent = "ERR";
     pushLog("WS erreur");
-    pushErrorLog("WS erreur");
+    pushConsoleEntry("error", "WS erreur");
     // eslint-disable-next-line no-console
     console.error("WS error event");
   });
@@ -266,6 +280,7 @@ function connectWS() {
       const finalText = (msg.text || frBuf).trim();
       if (finalText) {
         animatePushFinal(finalText);
+        pushConsoleEntry("phrase", "Phrase reçue", finalText);
       }
       frBuf = "";
       markActivity();
@@ -277,7 +292,7 @@ function connectWS() {
       const e = msg.error || {};
       if (statusBadge) statusBadge.textContent = "ERR";
       pushLog("Erreur API reçue");
-      pushErrorLog("Erreur API", e?.message || e?.type || "");
+      pushConsoleEntry("error", "Erreur API", e?.message || e?.type || "");
       // On journalise l'erreur en console, mais on évite les messages techniques dans la banderole.
       // eslint-disable-next-line no-console
       console.error("OpenAI error event", e);
@@ -315,7 +330,7 @@ async function startAudio() {
     if (statusBadge) statusBadge.textContent = "ERR";
     setMicState("MIC: erreur");
     pushLog("Erreur micro (permissions)");
-    pushErrorLog("Erreur micro", err?.message || "");
+    pushConsoleEntry("error", "Erreur micro", err?.message || "");
     // Message utilisateur très court et générique
     animatePushFinal("Le micro est indisponible (permissions ou périphérique).");
     return;
@@ -335,7 +350,7 @@ async function startAudio() {
     try {
       ws.send(JSON.stringify({ type: "audio", audio: b64 }));
     } catch (e) {
-      pushErrorLog("WS send error", e?.message || "");
+      pushConsoleEntry("error", "WS send error", e?.message || "");
       console.error("WS send error", e);
     }
   };
@@ -345,6 +360,7 @@ async function startAudio() {
   workletNode.connect(audioCtx.destination);
   setMicState("MIC: actif ✅");
   pushLog("Micro actif");
+  pushConsoleEntry("info", "Micro actif");
 
   // Après permission, les labels des devices deviennent disponibles
   refreshMicList().catch(() => {});
@@ -382,6 +398,7 @@ async function stopAudio() {
   setMicState("MIC: stop");
   setSampleInfoText();
   pushLog("Micro arrêté");
+  pushConsoleEntry("info", "Micro arrêté");
 }
 
 function clearAll() {
@@ -434,7 +451,7 @@ if (btnStart) {
       if (statusBadge) statusBadge.textContent = "LIVE";
     } catch (err) {
       console.error("startAudio failed", err);
-      pushErrorLog("startAudio failed", err?.message || "");
+      pushConsoleEntry("error", "startAudio failed", err?.message || "");
       if (statusBadge) statusBadge.textContent = "ERR";
       started = false;
     }
@@ -457,12 +474,13 @@ if (btnClear) {
         // ignore
       }
     }
+    pushConsoleEntry("info", "Banderole effacée");
   });
 }
 
-if (btnErrors) {
-  btnErrors.addEventListener("click", () => {
-    window.open("/errors.html", "_blank", "noopener");
+if (btnConsole) {
+  btnConsole.addEventListener("click", () => {
+    window.open("/console.html", "_blank", "noopener");
   });
 }
 
@@ -476,10 +494,18 @@ if (micSelect) {
   });
 }
 
+if (pauseMsInput) {
+  pauseMsInput.addEventListener("input", (ev) => {
+    updatePauseMs(ev.target?.value);
+  });
+  updatePauseMs(pauseMsInput.value);
+}
+
 // Prépare le menu (labels micro visibles après permission)
 setMicState("MIC: stop");
 setSampleInfoText();
 pushLog("Interface prête");
+pushConsoleEntry("info", "Interface prête");
 if (navigator.mediaDevices?.addEventListener) {
   navigator.mediaDevices.addEventListener("devicechange", () => {
     refreshMicList().catch(() => {});
@@ -497,14 +523,14 @@ window.addEventListener("keydown", (ev) => {
 
 window.addEventListener("error", (ev) => {
   const message = ev?.message || ev?.error?.message || "Erreur JS";
-  pushErrorLog("Erreur JS", message);
+  pushConsoleEntry("error", "Erreur JS", message);
   // eslint-disable-next-line no-console
   console.error("JS error", ev?.error || message);
 });
 
 window.addEventListener("unhandledrejection", (ev) => {
   const reason = ev?.reason?.message || ev?.reason || "Promise rejetee";
-  pushErrorLog("Promise rejetee", reason);
+  pushConsoleEntry("error", "Promise rejetee", reason);
   // eslint-disable-next-line no-console
   console.error("Unhandled rejection", ev?.reason || reason);
 });

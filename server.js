@@ -36,12 +36,12 @@ function sendJSON(ws, obj) {
 function makeSessionUpdate() {
   const instructions =
     "Tu es un interprète en temps réel.\n" +
-    "L'utilisateur parle en ourdou.\n" +
-    "Tâche: traduire immédiatement en français.\n" +
-    "Contraintes:\n" +
-    "- Réponds UNIQUEMENT en français.\n" +
+    "Le imam parle en Urdu/Gujrati et de temps en temps en Arabe .\n" +
+    "Tâche: traduire aussi fidèlement que possible la langue parlée en français.\n" +
+    "Attention : Si l'utilisateur parle en arabe, laisse en arabe et ne traduis pas en français, fais en une translittération.\n" +
+    "- Traduis UNIQUEMENT en français.\n" +
     "- Ne répète jamais la phrase en ourdou.\n" +
-    "- Pas d'explications, pas de commentaires.\n";
+    "- Pas d'explications, pas de commentaires ou tout autre réponse, UNIQUEMENT la traduction.\n";
 
   return {
     type: "session.update",
